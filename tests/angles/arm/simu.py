@@ -227,6 +227,10 @@ parser.add_argument(
     '-l', '--log_skip',
     default=1, type=int, help='logger skip in number of simu_step_size'
 )
+parser.add_argument(
+    '-e', '--seed',
+    default=1, type=int, help='random seed'
+)
 arg = parser.parse_args()
 
 # ------------------------------------------------------------------
@@ -257,11 +261,9 @@ np.set_printoptions(suppress=True, precision=10)
 
 # --- world parameters --- #
 found_IAR = False
-seed = 0
+seed = arg.seed
 while not found_IAR:
     np.random.seed(seed)
-    seed += 1
-
     t = 0.0
     n = 5
     nodes = list(range(n))
@@ -296,6 +298,8 @@ while not found_IAR:
     if is_angle_rigid(initial_angle_set, initial_position):
         found_IAR = True
         print('seed = {}'.format(seed))
+    else:
+        seed += 1
 
 p_int = [
     VelocityControlledQuadrotor(
