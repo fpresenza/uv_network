@@ -150,6 +150,8 @@ def simu_step():
 
         bearing_rate_noise = np.random.normal(scale=bearing_rate_error_std, size=3)
         bearing_rates_meas[i][j] = bearing_rates[i][j] + bearing_rate_noise
+        bearing_rate_rms[0] += np.sum(np.square(bearing_rates[i][j]))
+        bearing_rate_rms[1] += 1
         bearing_rate_error_rms[0] += np.sum(np.square(bearing_rate_noise))
         bearing_rate_error_rms[1] += 1
 
@@ -354,6 +356,7 @@ observer = AngleBasedPoseObserverCascade(
 bearing_error_std = 0.1
 bearing_rate_error_std = 0.03
 bearing_error_rms = [0.0, 0]
+bearing_rate_rms = [0.0, 0]
 bearing_rate_error_rms = [0.0, 0]
 
 # --- define targets --- #
@@ -427,9 +430,11 @@ while simu_counter < simu_num_steps:
 bar.finish()
 
 bearing_error_rms = np.sqrt(bearing_error_rms[0] / bearing_error_rms[1])
+bearing_rate_rms = np.sqrt(bearing_rate_rms[0] / bearing_rate_rms[1])
 bearing_rate_error_rms = np.sqrt(bearing_rate_error_rms[0] / bearing_rate_error_rms[1])
 
 print(f'Bearing error RMS: {bearing_error_rms} rad')
+print(f'Bearing rate RMS: {bearing_rate_rms} rad / sec')
 print(f'Bearing rate error RMS: {bearing_rate_error_rms} rad / sec')
 
 np.savetxt('simu_data/t.csv', logs.time, delimiter=',')
