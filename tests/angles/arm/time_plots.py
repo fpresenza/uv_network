@@ -22,8 +22,12 @@ Path('time_plots').mkdir(exist_ok=True)
 
 parser = argparse.ArgumentParser(description='')
 parser.add_argument(
-    '-t', '--transient',
-    default=False, action='store_true', help='plot transient boxes'
+    '-z',
+    '--zoom',
+    nargs=2,
+    type=float,
+    default=[-1, -1],
+    help='An time interval to zoom in',
 )
 arg = parser.parse_args()
 
@@ -258,22 +262,25 @@ axes[1].set_ylim(bottom=0.0)
 axes[1].legend(fontsize=8, ncols=min(n, 5), loc='upper right')
 
 # Show the initial transient at full logged resolution inside each panel.
-if arg.transient:
-    first_second = (t >= 0.0) & (t <= 1.0)
-    if np.any(first_second):
+start, end = arg.zoom
+if start >= 0.0:
+    if end == -1:
+        end = t[-1]
+    interval = (t >= start) & (t <= end)
+    if np.any(interval):
         for ax, error in zip(axes, (position_error, orientation_error)):
-            inset = ax.inset_axes([0.24, 0.28, 0.70, 0.49])
-            inset.plot(t[first_second], error[first_second], lw=0.9, ds='steps-post')
-            inset.set_xlim(0.0, 1.0)
-            inset.set_ylim(0.0, max(1.08 * np.max(error[first_second]), 1e-6))
-            inset.set_xticks([0.0, 0.5, 1.0])
+            inset = ax.inset_axes([0.24, 0.32, 0.70, 0.49])
+            inset.plot(t[interval], error[interval], lw=0.9, ds='steps-post')
+            inset.set_xlim(start, end)
+            inset.locator_params(axis='x', nbins=3)
+            inset.set_ylim(0.0, max(1.08 * np.max(error[interval]), 1e-6))
             inset.locator_params(axis='y', nbins=3)
             inset.tick_params(axis='both', labelsize=6, pad=1)
-            inset.text(
-                0.97, 0.94, 'First second', transform=inset.transAxes,
-                ha='right', va='top', fontsize=7,
-                bbox=dict(facecolor='white', edgecolor='none', alpha=0.8, pad=1)
-            )
+            # inset.text(
+            #     0.97, 0.94, 'First second', transform=inset.transAxes,
+            #     ha='right', va='top', fontsize=7,
+            #     bbox=dict(facecolor='white', edgecolor='none', alpha=0.8, pad=1)
+            # )
             inset.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=6, labelpad=0)
             inset.grid(True, alpha=0.35)
 
