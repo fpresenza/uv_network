@@ -233,7 +233,7 @@ for ax in axes:
     ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=12, labelpad=-2)
     ax.grid(1)
 
-axes[0].set_ylabel(r'$\|\hat{p}_i - p_i\| (\rm m)$', fontsize=14, labelpad=5)
+axes[0].set_ylabel(r'$\|e_i\| (\rm m)$', fontsize=14, labelpad=5)
 axes[0].plot(
     t, position_error, lw=2.0, ls='-', ds='steps-post',
     label=[f'{i}' for i in range(n)]
@@ -241,7 +241,7 @@ axes[0].plot(
 axes[0].set_ylim(bottom=0.0)
 axes[0].legend(fontsize=8, ncols=min(n, 5), loc='upper right')
 
-axes[1].set_ylabel(r'$\|\psi_i\| \ (\rm rad)$', fontsize=14, labelpad=5)
+axes[1].set_ylabel(r'$\|\xi_i\| \ (\rm rad)$', fontsize=14, labelpad=5)
 axes[1].plot(
     t, orientation_error, lw=2.0, ls='-', ds='steps-post',
     label=[f'{i}' for i in range(n)]
