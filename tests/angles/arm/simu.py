@@ -141,11 +141,17 @@ def simu_step():
             ) / distances[i][j] + np.cross(bearings[i][j], wb[i])
 
         #   # --- measurements --- #
-        bearings_meas[i][j] = unit_vector(
-            bearings[i][j] + np.random.normal(scale=bearing_error_std, size=3)
-        )
-        bearing_rates_meas[i][j] = bearing_rates[i][j] \
-            + np.random.normal(scale=bearing_rate_error_std, size=3)
+        bearing_noise = np.random.normal(scale=bearing_error_std, size=3)
+        bearings_meas[i][j] = unit_vector(bearings[i][j] + bearing_noise)
+        bearing_error_rms[0] += np.arccos(np.clip(
+            bearings_meas[i][j].dot(bearings[i][j]), -1.0, 1.0
+        ))**2
+        bearing_error_rms[1] += 1
+
+        bearing_rate_noise = np.random.normal(scale=bearing_rate_error_std, size=3)
+        bearing_rates_meas[i][j] = bearing_rates[i][j] + bearing_rate_noise
+        bearing_rate_error_rms[0] += np.sum(np.square(bearing_rate_noise))
+        bearing_rate_error_rms[1] += 1
 
     da, db = observer.distance_pair
     distance = np.sqrt(np.square(p[da] - p[db]).sum())
@@ -347,6 +353,8 @@ observer = AngleBasedPoseObserverCascade(
 )
 bearing_error_std = 0.1
 bearing_rate_error_std = 0.03
+bearing_error_rms = [0.0, 0]
+bearing_rate_error_rms = [0.0, 0]
 
 # --- define targets --- #
 targets = MovingTargets({
@@ -417,6 +425,12 @@ while simu_counter < simu_num_steps:
     bar.update(t)
 
 bar.finish()
+
+bearing_error_rms = np.sqrt(bearing_error_rms[0] / bearing_error_rms[1])
+bearing_rate_error_rms = np.sqrt(bearing_rate_error_rms[0] / bearing_rate_error_rms[1])
+
+print(f'Bearing error RMS: {bearing_error_rms} rad')
+print(f'Bearing rate error RMS: {bearing_rate_error_rms} rad / sec')
 
 np.savetxt('simu_data/t.csv', logs.time, delimiter=',')
 np.savetxt('simu_data/position.csv', logs.position, delimiter=',')
