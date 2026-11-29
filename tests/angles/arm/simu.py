@@ -330,11 +330,8 @@ rigidity_val = np.empty(2, dtype=np.float64)
 position_error_std = 2.0             # metres per coordinate
 orientation_error_std = 0.1         # radians per rotation-vector coordinate
 hatp = np.random.normal(initial_position, position_error_std)
-small_angle = np.random.normal(scale=orientation_error_std, size=3)
-hatR = np.matmul(
-    rotation_matrix_from_vector_multiple_axes(small_angle),
-    initial_orientation
-)
+small_angle = np.random.normal(scale=orientation_error_std, size=(n, 3))
+hatR = rotation_matrix_from_vector_multiple_axes(small_angle) @ initial_orientation
 observer = AngleBasedPoseObserverCascade(
     n, hatp, hatR,
     k_alpha=2000.0, k_d=0.02, k_beta=2.0, k_v=2.0,
