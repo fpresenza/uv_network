@@ -241,6 +241,10 @@ parser.add_argument(
     '-e', '--seed',
     default=1, type=int, help='random seed'
 )
+parser.add_argument(
+    '-g', '--global_attitude',
+    default=False, action='store_true', help='no initial knowledge of the attitudes'
+)
 arg = parser.parse_args()
 
 # ------------------------------------------------------------------
@@ -330,15 +334,19 @@ rigidity_val = np.empty(2, dtype=np.float64)
 position_error_std = 2.0             # metres per coordinate
 orientation_error_std = 0.1         # radians per rotation-vector coordinate
 hatp = np.random.normal(initial_position, position_error_std)
-small_angle = np.random.normal(scale=orientation_error_std, size=(n, 3))
-hatR = rotation_matrix_from_vector_multiple_axes(small_angle) @ initial_orientation
+if arg.global_attitude:
+    hatR = np.array([np.eye(3) for i in nodes])
+else:
+    small_angle = np.random.normal(scale=orientation_error_std, size=(n, 3))
+    hatR = rotation_matrix_from_vector_multiple_axes(small_angle) @ initial_orientation
+
 observer = AngleBasedPoseObserverCascade(
     n, hatp, hatR,
     k_alpha=2000.0, k_d=0.02, k_beta=2.0, k_v=2.0,
     distance_pair=(0, 1), time=t
 )
-bearing_error_std = 0.01
-bearing_rate_error_std = 0.01
+bearing_error_std = 0.1
+bearing_rate_error_std = 0.03
 
 # --- define targets --- #
 targets = MovingTargets({
