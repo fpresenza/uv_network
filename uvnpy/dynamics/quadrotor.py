@@ -60,12 +60,13 @@ class Quadrotor(object):
 class VelocityControlledQuadrotor(Quadrotor):
     def __init__(
         self, pos, att, lin_vel, ang_vel, mass, inertia,
-        t=0.0, kv=1.5, kR=4.0, kw=1.5
+        t=0.0, kv=3.0, kR=5.0, kw=1.5, control_yaw=False
     ):
         super().__init__(pos, att, lin_vel, ang_vel, mass, inertia, t)
         self.kv = kv
-        self.kR = kR
+        self.kR = kR if control_yaw else kR / (self.mass * self.g[2])
         self.kw = kw
+        self.control_yaw = control_yaw
 
     def _desired_attitude_from_yaw(self, b3d, yaw):
         b1c = np.array([np.cos(yaw), np.sin(yaw), 0.0])
@@ -75,7 +76,7 @@ class VelocityControlledQuadrotor(Quadrotor):
 
         return np.column_stack((b1d, b2d, b3d))
 
-    def compute_force_and_torque(self, v_des, yaw_des):
+    def compute_force_and_torque(self, v_des, yaw_des=None):
         """
         Quadrotor velocity controller for the model:
 
@@ -107,18 +108,22 @@ class VelocityControlledQuadrotor(Quadrotor):
 
         f = np.sqrt(np.square(F_des).sum())
 
-        b3_des = F_des / f
-        R_des = self._desired_attitude_from_yaw(b3_des, yaw_des)
+        if self.control_yaw:
+            b3_des = F_des / f
+            R_des = self._desired_attitude_from_yaw(b3_des, yaw_des)
 
-        # Attitude error.
-        e_R_mat = 0.5 * (R_des.T.dot(R) - R.T.dot(R_des))
-        e_R = np.array([e_R_mat[2, 1], e_R_mat[0, 2], e_R_mat[1, 0]])
+            # Attitude error.
+            e_R_mat = 0.5 * (R_des.T.dot(R) - R.T.dot(R_des))
+            e_R = np.array([e_R_mat[2, 1], e_R_mat[0, 2], e_R_mat[1, 0]])
+        else:
+            F_des_b = R.T @ F_des
+            e_R = np.array([F_des_b[1], - F_des_b[0], 0.0])
 
         # Simple attitude-rate reference: w_des = 0.
         tau = - self.kR * e_R - self.kw * w + np.cross(w, self.inertia.dot(w))
 
         return f, tau
 
-    def closed_loop_step(self, t, v_des, yaw_des):
+    def closed_loop_step(self, t, v_des, yaw_des=None):
         force, torque = self.compute_force_and_torque(v_des, yaw_des)
         self.step(t, force, torque)

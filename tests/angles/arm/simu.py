@@ -101,7 +101,7 @@ def simu_step():
     for i in nodes:
         R_int[i].step_left(t, wb[i])
         R[i] = R_int[i].x()
-        p_int[i].closed_loop_step(t, R[i].dot(ub[i]), 0.0)
+        p_int[i].closed_loop_step(t, R[i].dot(ub[i]))
         p[i] = p_int[i].position()
 
     sensing_graph.update(p, R[:, :, 0])
