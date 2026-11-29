@@ -38,6 +38,7 @@ class Logs(object):
     estimated_position: list
     estimated_orientation: list
     control_u: list
+    linear_vel: list
     control_w: list
     rigidity_val: list
     adjacency: list
@@ -204,7 +205,8 @@ def log_step():
     logs.orientation.append(extract_x(R_int).ravel())
     logs.estimated_position.append(observer.position.ravel())
     logs.estimated_orientation.append(observer.orientation.ravel())
-    logs.control_u.append(extract_quadrotor_linear_vel(p_int).ravel())
+    logs.control_u.append(ub.copy().ravel())
+    logs.linear_vel.append(extract_quadrotor_linear_vel(p_int).ravel())
     logs.control_w.append(extract_u(R_int).ravel())
     logs.rigidity_val.append(rigidity_val.copy())
     logs.adjacency.append(sensing_graph.adjacency_matrix().ravel())
@@ -373,6 +375,7 @@ logs = Logs(
     estimated_position=[observer.position.ravel()],
     estimated_orientation=[observer.orientation.ravel()],
     control_u=[],
+    linear_vel=[],
     control_w=[],
     rigidity_val=[],
     adjacency=[sensing_graph.adjacency_matrix().ravel()],
@@ -411,6 +414,7 @@ np.savetxt(
     'simu_data/estimated_orientation.csv', logs.estimated_orientation, delimiter=','
 )
 np.savetxt('simu_data/control_u.csv', logs.control_u, delimiter=',')
+np.savetxt('simu_data/linear_vel.csv', logs.linear_vel, delimiter=',')
 np.savetxt('simu_data/control_w.csv', logs.control_w, delimiter=',')
 np.savetxt('simu_data/rigidity_val.csv', logs.rigidity_val, delimiter=',')
 np.savetxt('simu_data/adjacency.csv', logs.adjacency, delimiter=',')

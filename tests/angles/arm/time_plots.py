@@ -55,6 +55,7 @@ for k in range(log_num_steps):
 # velocity = read_csv_numpy('simu_data/velocity.csv').reshape(log_num_steps, n, 3)
 
 control_u = read_csv_numpy('simu_data/control_u.csv').reshape(log_num_steps - 1, n, 3)
+linear_vel = read_csv_numpy('simu_data/linear_vel.csv').reshape(log_num_steps - 1, n, 3)
 control_w = read_csv_numpy('simu_data/control_w.csv').reshape(log_num_steps - 1, n, 3)
 
 rigidity_val = read_csv_numpy('simu_data/rigidity_val.csv')
@@ -272,6 +273,11 @@ fig.savefig('time_plots/pose_error.pdf', bbox_inches='tight')
 # ------------------------------------------------------------------
 # Plot control
 # ------------------------------------------------------------------
+
+# Control and velocity logs start at t[1]. Rotate the full camera-frame
+# command at each sample. The simulated quadrotor velocity is already global.
+control_u_world = (orientation[1:] @ control_u[..., None])[..., 0]
+
 fig, ax = plt.subplots(3, 1, figsize=(9.0, 6.0))
 fig.subplots_adjust(
     bottom=0.215,
@@ -290,11 +296,22 @@ for k, d in enumerate(['x', 'y', 'z']):
     )
 
     ax[k].set_xlabel(r'$t\ (\mathrm{s})$', fontsize=10)
-    ax[k].set_ylabel(fr'$u_{{i, {d}}} \ (\mathrm{{m s}}^{{-1}})$', fontsize=10)
+    ax[k].set_ylabel(fr'$v_{{i, {d}}}$ $(\mathrm{{m/s}})$', fontsize=10)
     # ax[k].set_ylim(-1e-4, 1e-4)
     ax[k].grid(1)
 
-    ax[k].plot(t[1:], control_u[:, :, k], lw=1.0, ds='steps-post')
+    for i in range(n):
+        color = f'C{i}'
+        commanded, = ax[k].plot(
+            t[1:], control_u_world[:, i, k],
+            lw=1.0, ls='-', ds='steps-post', color=color,
+        )
+        actual, = ax[k].plot(
+            t[1:], linear_vel[:, i, k],
+            lw=1.0, ls='--', ds='steps-post', color=color,
+        )
+        if k == 0 and i == 0:
+            ax[k].legend([commanded, actual], ['Commanded', 'Actual'])
 
 fig.savefig('time_plots/control_u.pdf', bbox_inches='tight')
 
