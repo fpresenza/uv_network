@@ -124,26 +124,34 @@ def simu_step():
 
     # --- measurements and estimation --- #
     out_neighbors = {i: [] for i in nodes}
-    distances = {i: {} for i in nodes}
+    distances, rotations = {i: {} for i in nodes}, {i: {} for i in nodes}
     bearings, bearing_rates = {i: {} for i in nodes}, {i: {} for i in nodes}
-    rotations = {i: {} for i in nodes}
+    bearings_meas, bearing_rates_meas = {i: {} for i in nodes}, {i: {} for i in nodes}
     for i, j in edge_set:
         out_neighbors[i].append(j)
         pij = p[j] - p[i]
 
-        #   # --- estimated values --- #
+        #   # --- true values --- #
         distances[i][j] = np.sqrt(np.square(pij).sum())
         rotations[i][j] = R[i].T.dot(R[j])
 
-        #   # --- measurements --- #
         bearings[i][j] = R[i].T.dot(pij / distances[i][j])
         bearing_rates[i][j] = projection_matrix(bearings[i][j]).dot(
             rotations[i][j].dot(ub[j]) - ub[i]
             ) / distances[i][j] + np.cross(bearings[i][j], wb[i])
 
+        #   # --- measurements --- #
+        bearings_meas[i][j] = unit_vector(
+            bearings[i][j] + np.random.normal(scale=bearing_error_std, size=3)
+        )
+        bearing_rates_meas[i][j] = bearing_rates[i][j] \
+            + np.random.normal(scale=bearing_rate_error_std, size=3)
+
     da, db = observer.distance_pair
     distance = np.sqrt(np.square(p[da] - p[db]).sum())
-    observer.update(t, ub, wb, bearings, bearing_rates, distance, out_neighbors)
+    observer.update(
+        t, ub, wb, bearings_meas, bearing_rates_meas, distance, out_neighbors
+    )
 
     # --- control ---#
     control_u_m = np.zeros((n, 3), dtype=np.float64)
@@ -332,6 +340,8 @@ observer = AngleBasedPoseObserverCascade(
     k_alpha=2000.0, k_d=0.02, k_beta=2.0, k_v=2.0,
     distance_pair=(0, 1), time=t
 )
+bearing_error_std = 0.01
+bearing_rate_error_std = 0.01
 
 # --- define targets --- #
 targets = MovingTargets({
