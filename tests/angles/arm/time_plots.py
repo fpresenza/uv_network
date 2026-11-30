@@ -236,30 +236,30 @@ E = np.matmul(orientation.swapaxes(2, 3), estimated_orientation)
 cos_phi = (np.trace(E, axis1=2, axis2=3) - 1) / 2
 orientation_error = np.arccos(np.clip(cos_phi, -1.0, 1.0))
 
-fig, axes = plt.subplots(2, 1, figsize=(4.0, 3.5))
+fig, axes = plt.subplots(2, 1, figsize=(8.0, 4.0))
 fig.tight_layout()
 fig.subplots_adjust(hspace=0.35)
 
 for ax in axes:
     ax.tick_params(axis='both', which='both', pad=1, labelsize=12)
-    ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=12, labelpad=-2)
+    ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=12, labelpad=0)
     ax.grid(1)
 
 axes[0].set_ylabel(r'$\|e_i\| (\rm m)$', fontsize=14, labelpad=5)
 axes[0].plot(
-    t, position_error, lw=2.0, ls='-', ds='steps-post',
-    label=[f'{i}' for i in range(n)]
+    t, position_error, lw=0.5, ls='-', ds='steps-post',
+    label=[f'{i+1}' for i in range(n)]
 )
 axes[0].set_ylim(bottom=0.0)
-axes[0].legend(fontsize=8, ncols=min(n, 5), loc='upper right')
+# axes[0].legend(fontsize=8, ncols=min(n, 5), loc='upper right')
 
 axes[1].set_ylabel(r'$\|\xi_i\| \ (\rm rad)$', fontsize=14, labelpad=5)
 axes[1].plot(
-    t, orientation_error, lw=2.0, ls='-', ds='steps-post',
-    label=[f'{i}' for i in range(n)]
+    t, orientation_error, lw=0.5, ls='-', ds='steps-post',
+    label=[f'{i+1}' for i in range(n)]
 )
 axes[1].set_ylim(bottom=0.0)
-axes[1].legend(fontsize=8, ncols=min(n, 5), loc='upper right')
+# axes[1].legend(fontsize=8, ncols=min(n, 5), loc='upper right')
 
 # Show the initial transient at full logged resolution inside each panel.
 start, end = arg.zoom
@@ -269,19 +269,19 @@ if start >= 0.0:
     interval = (t >= start) & (t <= end)
     if np.any(interval):
         for ax, error in zip(axes, (position_error, orientation_error)):
-            inset = ax.inset_axes([0.24, 0.32, 0.70, 0.49])
+            inset = ax.inset_axes([0.25, 0.5, 0.6, 0.4])
             inset.plot(t[interval], error[interval], lw=0.9, ds='steps-post')
             inset.set_xlim(start, end)
             inset.locator_params(axis='x', nbins=3)
             inset.set_ylim(0.0, max(1.08 * np.max(error[interval]), 1e-6))
             inset.locator_params(axis='y', nbins=3)
-            inset.tick_params(axis='both', labelsize=6, pad=1)
-            # inset.text(
-            #     0.97, 0.94, 'First second', transform=inset.transAxes,
-            #     ha='right', va='top', fontsize=7,
-            #     bbox=dict(facecolor='white', edgecolor='none', alpha=0.8, pad=1)
-            # )
-            inset.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=6, labelpad=0)
+            inset.tick_params(axis='both', labelsize=10, pad=1)
+            inset.text(
+                0.97, 0.94, 'Transient', transform=inset.transAxes,
+                ha='right', va='top', fontsize=10,
+                bbox=dict(facecolor='white', edgecolor='none', alpha=0.8, pad=1)
+            )
+            inset.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=10, labelpad=-2)
             inset.grid(True, alpha=0.35)
 
 fig.savefig('time_plots/pose_error.pdf', bbox_inches='tight')
