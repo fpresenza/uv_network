@@ -473,39 +473,24 @@ save_time_plot(fig, 'tracking_aiming')
 # ------------------------------------------------------------------
 # Plot rigidity eigenvalue
 # ------------------------------------------------------------------
-fig, ax = plt.subplots(figsize=(9.0, 2.0))
+fig, ax = plt.subplots(figsize=(4.0, 2.0))
 fig.tight_layout()
 
-ax.tick_params(
-    axis='both',       # changes apply to the x-axis
-    which='both',      # both major and minor ticks are affected
-    pad=1,
-    labelsize=15
-)
-
-ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=15)
-# ax.set_ylabel(r'$\lambda$', fontsize=10)
-# ax.set_ylim(-1e-4, 1e-4)
-ax.set_xticks(np.linspace(t[0], plot_end, 5))
+ax.tick_params(axis='both', which='both', pad=1, labelsize=12)
 ax.grid(1)
 
+ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=14, labelpad=0)
+ax.set_xticks(np.linspace(t[0], plot_end, 5))
 ax.semilogy(
     t[1:], rigidity_val[:, 0],
-    lw=2.0, ds='steps-post', color='C0', label=r'$\lambda_8$', ls='--'
+    lw=1.5, ds='steps-post', color='C0'
 )
-ax.semilogy(
-    t[1:], rigidity_val[:, 1],
-    lw=2.0, ds='steps-post', color='C0', label=r'$\widetilde{\lambda}_8$'
-)
+ax.set_ylabel(r'$\lambda_8$', fontsize=14, labelpad=5)
+ax.set_yticks([1e-3, 1e-3, 1e-1, 1])
 # ax.semilogy(
-#     t[1:], rigidity_val[:, 2],
-#     lw=1.0, ds='steps-post', color='C1', label=r'$\widetilde{\lambda}_9$'
+#     t[1:], rigidity_val[:, 1],
+#     lw=2.0, ds='steps-post', color='C0', label=r'$\widetilde{\lambda}_8$'
 # )
-ax.legend(
-    fontsize=15, handlelength=1.5, labelspacing=0.4,
-    borderpad=0.2, handletextpad=0.2, framealpha=1.,
-    ncol=1, columnspacing=1
-)
 
 save_time_plot(fig, 'rigidity_val')
 
