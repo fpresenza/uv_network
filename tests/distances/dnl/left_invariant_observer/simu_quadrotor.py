@@ -6,9 +6,8 @@ from dataclasses import dataclass
 import progressbar
 import numpy as np
 from scipy.linalg import block_diag
-from transformations import unit_vector
 
-from uvnpy.dynamics.quadrotor import Quadrotor
+from uvnpy.dynamics.quadrotor import VelocityControlledQuadrotor
 from uvnpy.toolkit.geometry import (
     rotation_matrix_from_vector,
     cross_product_matrix_multiple_axes as S,
@@ -64,72 +63,6 @@ def extract_dotR(integrators):
 
 def extract_u(integrators):
     return np.array([p.u() for p in integrators])
-
-
-def desired_attitude_from_yaw(b3d, yaw):
-    b1c = np.array([np.cos(yaw), np.sin(yaw), 0.0])
-
-    b2d = unit_vector(np.cross(b3d, b1c))
-    b1d = np.cross(b2d, b3d)
-
-    return np.column_stack((b1d, b2d, b3d))
-
-
-def velocity_controller_quadrotor(
-    quad,
-    v_des,
-    yaw_des,
-    g=9.81,
-    kv=1.5,
-    kR=4.0,
-    kOmega=1.5
-):
-    """
-    Quadrotor velocity controller for the model:
-
-        dot v = g e3 - (f/m) R e3
-        dot R = R hat(Omega)
-        J dot Omega + Omega x J Omega = tau
-
-    Inputs:
-        v      : current world-frame velocity, shape (3,)
-        R      : current attitude, body-to-world rotation, shape (3,3)
-        Omega  : body-frame angular velocity, shape (3,)
-        v_des  : desired world-frame velocity, shape (3,)
-
-    Returns:
-        f      : scalar thrust
-        tau    : body-frame torque, shape (3,)
-        R_des  : desired attitude
-    """
-    R = quad.attitude()
-    v = quad.linear_vel()
-    Omega = quad.angular_vel()
-    mass = quad.mass
-    J = quad.inertia
-
-    e3 = np.array([0.0, 0.0, 1.0])
-
-    # Outer-loop desired acceleration.
-    a_des = kv * (v_des - v)
-
-    # For dot v = g e3 - (f/m) R e3,
-    # choose f R e3 = m(g e3 - a_des).
-    F_des = mass * (g * e3 + a_des)
-
-    f = np.sqrt(np.square(F_des).sum())
-
-    b3_des = F_des / f
-    R_des = desired_attitude_from_yaw(b3_des, yaw_des)
-
-    # Attitude error.
-    e_R_mat = 0.5 * (R_des.T.dot(R) - R.T.dot(R_des))
-    e_R = np.array([e_R_mat[2, 1], e_R_mat[0, 2], e_R_mat[1, 0]])
-
-    # Simple attitude-rate reference: Omega_des = 0.
-    tau = -kR * e_R - kOmega * Omega + np.cross(Omega, J.dot(Omega))
-
-    return f, tau
 
 
 # ------------------------------------------------------------------
@@ -202,15 +135,10 @@ def simu_step():
     target_alloc = targets.allocation(extract_p(quad))
     for i in nodes:
         # --- Control inputs --- #
-        force, torque = velocity_controller_quadrotor(
-            quad[i],
-            v_des=target_tracking.update(quad[i].position(), target_alloc[i]),
-            yaw_des=0.0
+        quad[i].closed_loop_step(
+            t,
+            v_des=target_tracking.update(quad[i].position(), target_alloc[i])
         )
-
-        # --- advance pose --- #
-        quad[i].step(t, force, torque)
-
     targets.update(extract_p(quad))
 
 
@@ -288,13 +216,16 @@ a = 0
 neighbors = np.setdiff1d(nodes, a)
 
 quad = [
-    Quadrotor(
+    VelocityControlledQuadrotor(
         p[i],
         R[i],
         np.zeros(3),
         np.zeros(3),
         mass=1.5,
-        inertia=np.diag([29e-3, 29e-3, 55e-3])
+        inertia=np.diag([29e-3, 29e-3, 55e-3]),
+        kv=1.5,
+        kR=4.0,
+        kw=1.5
     )
     for i in nodes
 ]
