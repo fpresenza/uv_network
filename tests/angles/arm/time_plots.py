@@ -31,6 +31,13 @@ parser.add_argument(
 )
 arg = parser.parse_args()
 
+
+def rms(e):
+    """RMS error over all time steps and robots."""
+    squared_norms = np.sum(e**2, axis=-1)
+    return np.sqrt(squared_norms.mean())
+
+
 # ------------------------------------------------------------------
 # Read simulated data
 # ------------------------------------------------------------------
@@ -235,6 +242,9 @@ position_error = np.linalg.norm(estimated_position - position, axis=-1)
 E = np.matmul(orientation.swapaxes(2, 3), estimated_orientation)
 cos_phi = (np.trace(E, axis1=2, axis2=3) - 1) / 2
 orientation_error = np.arccos(np.clip(cos_phi, -1.0, 1.0))
+
+print(f'Position error RMS: {rms(position_error)} m')
+print(f'Attitude error RMS: {rms(orientation_error)} rad')
 
 fig, axes = plt.subplots(2, 1, figsize=(8.0, 4.0))
 fig.tight_layout()
@@ -464,4 +474,4 @@ ax.legend(
 
 fig.savefig('time_plots/rigidity_val.pdf', bbox_inches='tight')
 
-plt.show()
+# plt.show()
