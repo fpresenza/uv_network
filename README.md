@@ -39,6 +39,6 @@ $ pip install .
 In a python console, it can be imported as:
 
 ```
->>> import unvpy
+>>> import uvnpy
 >>> help(uvnpy)
 ```
