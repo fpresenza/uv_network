@@ -29,7 +29,13 @@ parser.add_argument(
     default=[-1, -1],
     help='An time interval to zoom in',
 )
+parser.add_argument(
+    '-t', '--end-time', type=float, metavar='SECONDS',
+    help='Plot from zero to this time, in seconds.',
+)
 arg = parser.parse_args()
+if arg.end_time is not None and (not np.isfinite(arg.end_time) or arg.end_time <= 0):
+    parser.error('--end-time must be a finite, positive number.')
 
 
 def rms(e):
@@ -77,7 +83,7 @@ control_u = read_csv_numpy('simu_data/control_u.csv').reshape(log_num_steps - 1,
 linear_vel = read_csv_numpy('simu_data/linear_vel.csv').reshape(log_num_steps - 1, n, 3)
 control_w = read_csv_numpy('simu_data/control_w.csv').reshape(log_num_steps - 1, n, 3)
 
-rigidity_val = read_csv_numpy('simu_data/rigidity_val.csv')
+rigidity_val = np.atleast_2d(read_csv_numpy('simu_data/rigidity_val.csv'))
 
 targets = read_json_file('simu_data/targets.jsonlog')
 tracking_nodes = targets['tracking_nodes']
@@ -86,6 +92,41 @@ targets_ids = targets['alloc']
 target_position = read_csv_numpy(
     'simu_data/target_position.csv'
 ).reshape(log_num_steps, -1, 3)
+
+position_error = np.linalg.norm(estimated_position - position, axis=-1)
+E = np.matmul(orientation.swapaxes(2, 3), estimated_orientation)
+cos_phi = (np.trace(E, axis1=2, axis2=3) - 1) / 2
+orientation_error = np.arccos(np.clip(cos_phi, -1.0, 1.0))
+
+print(f'Position error RMS: {rms(position_error)} m')
+print(f'Attitude error RMS: {rms(orientation_error)} rad')
+
+plot_end = t[-1]
+if arg.end_time is not None:
+    plot_end = min(arg.end_time, plot_end)
+    log_num_steps = np.searchsorted(t, plot_end, side='right')
+    pose_samples = slice(log_num_steps)
+    control_samples = slice(log_num_steps - 1)
+    t = t[pose_samples]
+    position = position[pose_samples]
+    orientation = orientation[pose_samples]
+    optimal_rotation = optimal_rotation[pose_samples]
+    optimal_translation = optimal_translation[pose_samples]
+    position_error = position_error[pose_samples]
+    orientation_error = orientation_error[pose_samples]
+    target_position = target_position[pose_samples]
+    control_u = control_u[control_samples]
+    linear_vel = linear_vel[control_samples]
+    control_w = control_w[control_samples]
+    rigidity_val = rigidity_val[control_samples]
+
+
+def save_time_plot(fig, name):
+    if arg.end_time is not None:
+        for ax in fig.axes:
+            ax.set_xlim(0.0, plot_end)
+    fig.savefig(f'time_plots/{name}.pdf', bbox_inches='tight')
+
 
 # ------------------------------------------------------------------
 # Plot positions
@@ -114,7 +155,7 @@ for k, d in enumerate(['x', 'y', 'z']):
 
     ax[k].plot(t, position[:, :, k], lw=1.0, ds='steps-post')
 
-fig.savefig('time_plots/position.pdf', bbox_inches='tight')
+save_time_plot(fig, 'position')
 
 # ------------------------------------------------------------------
 # Plot velocities
@@ -197,7 +238,7 @@ ax[1].plot(t, optimal_translation[:, 1], lw=1.0, ds='steps-post', label='$y$')
 ax[1].plot(t, optimal_translation[:, 2], lw=1.0, ds='steps-post', label='$z$')
 ax[1].legend(fontsize=8, loc='upper right')
 
-fig.savefig('time_plots/optimal_transformation.pdf', bbox_inches='tight')
+save_time_plot(fig, 'optimal_transformation')
 
 # ------------------------------------------------------------------
 # Plot orientations
@@ -233,19 +274,11 @@ for k, d in enumerate(['yaw', 'pitch', 'roll']):
 
     ax[k].plot(t, euler_angles[:, :, k], lw=1.0, ds='steps-post')
 
-fig.savefig('time_plots/euler_angles.pdf', bbox_inches='tight')
+save_time_plot(fig, 'euler_angles')
 
 # ------------------------------------------------------------------
 # Plot pose error in the aligned common frame
 # ------------------------------------------------------------------
-position_error = np.linalg.norm(estimated_position - position, axis=-1)
-E = np.matmul(orientation.swapaxes(2, 3), estimated_orientation)
-cos_phi = (np.trace(E, axis1=2, axis2=3) - 1) / 2
-orientation_error = np.arccos(np.clip(cos_phi, -1.0, 1.0))
-
-print(f'Position error RMS: {rms(position_error)} m')
-print(f'Attitude error RMS: {rms(orientation_error)} rad')
-
 fig, axes = plt.subplots(2, 1, figsize=(8.0, 4.0))
 fig.tight_layout()
 fig.subplots_adjust(hspace=0.35)
@@ -275,9 +308,11 @@ axes[1].set_ylim(bottom=0.0)
 start, end = arg.zoom
 if start >= 0.0:
     if end == -1:
-        end = t[-1]
+        end = plot_end
+    elif arg.end_time is not None:
+        end = min(end, plot_end)
     interval = (t >= start) & (t <= end)
-    if np.any(interval):
+    if start < end and np.any(interval):
         for ax, error in zip(axes, (position_error, orientation_error)):
             inset = ax.inset_axes([0.25, 0.5, 0.6, 0.4])
             inset.plot(t[interval], error[interval], lw=0.9, ds='steps-post')
@@ -294,7 +329,7 @@ if start >= 0.0:
             inset.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=10, labelpad=-2)
             inset.grid(True, alpha=0.35)
 
-fig.savefig('time_plots/pose_error.pdf', bbox_inches='tight')
+save_time_plot(fig, 'pose_error')
 
 # ------------------------------------------------------------------
 # Plot control
@@ -339,7 +374,7 @@ for k, d in enumerate(['x', 'y', 'z']):
         if k == 0 and i == 0:
             ax[k].legend([commanded, actual], ['Commanded', 'Actual'])
 
-fig.savefig('time_plots/control_u.pdf', bbox_inches='tight')
+save_time_plot(fig, 'control_u')
 
 fig, ax = plt.subplots(3, 1, figsize=(9.0, 6.0))
 fig.subplots_adjust(
@@ -371,7 +406,7 @@ for k, d in enumerate(['x', 'y', 'z']):
 
     ax[k].plot(t[1:], control_w[:, :, k], lw=1.0, ds='steps-post')
 
-fig.savefig('time_plots/control_w.pdf', bbox_inches='tight')
+save_time_plot(fig, 'control_w')
 
 # ------------------------------------------------------------------
 # Plot target tracking metrics
@@ -389,7 +424,7 @@ ax.tick_params(
 ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=15)
 ax.set_ylabel(r'$d_{i \tau_i} \ (\rm m)$', fontsize=15)
 ax.set_ylim(0.0, 100.0)
-ax.set_xticks(np.linspace(t[0], t[-1], 5))
+ax.set_xticks(np.linspace(t[0], plot_end, 5))
 ax.grid(1)
 
 ax.plot(
@@ -399,7 +434,7 @@ ax.plot(
     lw=2.0, ds='steps-post'
 )
 # ax.hlines(30.0, t[0], t[-1], ls='--', color='k')
-fig.savefig('time_plots/tracking_distance.pdf', bbox_inches='tight')
+save_time_plot(fig, 'tracking_distance')
 
 
 fig, ax = plt.subplots(figsize=(9.0, 2.0))
@@ -415,7 +450,7 @@ ax.tick_params(
 ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=15)
 ax.set_ylabel(r'$\theta_{i \tau_i}$', fontsize=15)
 ax.set_ylim(-1.0, 1.0)
-ax.set_xticks(np.linspace(t[0], t[-1], 5))
+ax.set_xticks(np.linspace(t[0], plot_end, 5))
 ax.set_yticks(np.linspace(-1, 1, 5, endpoint=True))
 ax.grid(1)
 
@@ -430,10 +465,10 @@ ax.plot(
     ),
     lw=2.0, ds='steps-post'
 )
-ax.hlines(0.5, t[0], t[-1], ls='--', color='k', lw=2.0)
-ax.text(0.85 * t[-1], 0.53, 'in fov', size=15)
+ax.hlines(0.5, t[0], plot_end, ls='--', color='k', lw=2.0)
+ax.text(0.85 * plot_end, 0.53, 'in fov', size=15)
 
-fig.savefig('time_plots/tracking_aiming.pdf', bbox_inches='tight')
+save_time_plot(fig, 'tracking_aiming')
 
 # ------------------------------------------------------------------
 # Plot rigidity eigenvalue
@@ -451,7 +486,7 @@ ax.tick_params(
 ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=15)
 # ax.set_ylabel(r'$\lambda$', fontsize=10)
 # ax.set_ylim(-1e-4, 1e-4)
-ax.set_xticks(np.linspace(t[0], t[-1], 5))
+ax.set_xticks(np.linspace(t[0], plot_end, 5))
 ax.grid(1)
 
 ax.semilogy(
@@ -472,6 +507,6 @@ ax.legend(
     ncol=1, columnspacing=1
 )
 
-fig.savefig('time_plots/rigidity_val.pdf', bbox_inches='tight')
+save_time_plot(fig, 'rigidity_val')
 
 # plt.show()
