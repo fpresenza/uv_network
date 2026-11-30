@@ -8,6 +8,7 @@ Examples (from the repository root)::
     python tests/angles/plots/xyz_snapshots.py arm -j 1000 -quad
     python tests/angles/plots/xyz_snapshots.py anl -j 1000
     python tests/angles/plots/xyz_snapshots.py arm -j 1000 --view 10 -45 --view 30 60
+    python tests/angles/plots/xyz_snapshots.py arm -j 1000 -quad -v 15 -65 -s -m 10
 
 Read ``tests/angles/<directory>/simu_data`` and save frames under
 ``tests/angles/<directory>/xyz_snapshots``, independently of the working directory.
@@ -113,7 +114,7 @@ if (data_dir / 'targets.jsonlog').exists() and \
         target_position = read_csv_numpy(
             data_dir / 'target_position.csv', jump=arg.jump // arg.multijump
         ).reshape(-1, len(targets_ids), 3)
-targets_style = ['d', 'P', 's', '*', 'X', '^']
+targets_style = ['*']
 
 # ------------------------------------------------------------------
 # Plot snapshots
@@ -225,11 +226,11 @@ for k in range(log_num_steps):
                 target_position[mk, m, 0],
                 target_position[mk, m, 1],
                 target_position[mk, m, 2],
-                marker=targets_style[m],
+                marker=targets_style[m % len(targets_style)],
                 # linewidth=2,
                 edgecolor='k',
                 facecolor='k',
-                s=20,
+                s=40,
                 alpha=1.0,
                 zorder=0,
             )
@@ -238,11 +239,11 @@ for k in range(log_num_steps):
                     target_position[max(0, mk-60):mk:6, m, 0],
                     target_position[max(0, mk-60):mk:6, m, 1],
                     target_position[max(0, mk-60):mk:6, m, 2],
-                    marker=targets_style[m],
+                    marker=targets_style[m % len(targets_style)],
                     # linewidth=2,
                     edgecolor='0.0',
                     facecolor='0.0',
-                    s=3,
+                    s=5,
                     alpha=0.5,
                     zorder=10
                 )
