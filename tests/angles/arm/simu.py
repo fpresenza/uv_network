@@ -149,10 +149,14 @@ def simu_step():
         bearing_error_rms[1] += 1
 
         bearing_rate_noise = np.random.normal(scale=bearing_rate_error_std, size=3)
-        bearing_rates_meas[i][j] = bearing_rates[i][j] + bearing_rate_noise
+        bearing_rates_meas[i][j] = projection_matrix(bearings_meas[i][j]) @ (
+            bearing_rates[i][j] + bearing_rate_noise
+        )
         bearing_rate_rms[0] += np.sum(np.square(bearing_rates[i][j]))
         bearing_rate_rms[1] += 1
-        bearing_rate_error_rms[0] += np.sum(np.square(bearing_rate_noise))
+        bearing_rate_error_rms[0] += np.sum(np.square(
+            bearing_rates_meas[i][j] - bearing_rates[i][j]
+        ))
         bearing_rate_error_rms[1] += 1
 
     da, db = observer.distance_pair
