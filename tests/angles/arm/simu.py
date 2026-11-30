@@ -112,7 +112,7 @@ def simu_step():
     edge_set = sensing_graph.edge_set()
     angle_set = angle_indices(nodes, edge_set).astype(int)
 
-    rigidity_val[0] = angle_rigidity_eigenvalue(angle_set, p, scale_invariant=True)
+    rigidity_val[0] = angle_rigidity_eigenvalue(angle_set, p, scale_invariant=False)
     rigidity_vals, rigidity_vecs = weighted_angle_rigidity_eigenvalue(
         angle_set, p, R, range_lims, hfov_lims
     )
