@@ -496,14 +496,7 @@ ax.semilogy(
     t[1:], rigidity_val[:, 0],
     lw=1.5, ds='steps-post', color='C0'
 )
-ax.set_ylim(1e-4, 1e-2)
 ax.set_ylabel(r'$\lambda_8$', fontsize=14, labelpad=5)
-ax.set_yticks([1e-4, 1e-3, 1e-2])
-# ax.semilogy(
-#     t[1:], rigidity_val[:, 1],
-#     lw=2.0, ds='steps-post', color='C0', label=r'$\widetilde{\lambda}_8$'
-# )
-
 save_time_plot(fig, 'rigidity_val')
 
 
