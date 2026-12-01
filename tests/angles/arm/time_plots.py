@@ -279,13 +279,13 @@ save_time_plot(fig, 'euler_angles')
 # ------------------------------------------------------------------
 # Plot pose error in the aligned common frame
 # ------------------------------------------------------------------
-fig, axes = plt.subplots(2, 1, figsize=(8.0, 4.0))
+fig, axes = plt.subplots(1, 2, figsize=(8.0, 2.0))
 fig.tight_layout()
 fig.subplots_adjust(hspace=0.35)
 
 for ax in axes:
     ax.tick_params(axis='both', which='both', pad=1, labelsize=12)
-    ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=12, labelpad=0)
+    ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=14, labelpad=0)
     ax.grid(1)
 
 axes[0].set_ylabel(r'$\|e_i\| (\rm m)$', fontsize=14, labelpad=5)
@@ -314,7 +314,7 @@ if start >= 0.0:
     interval = (t >= start) & (t <= end)
     if start < end and np.any(interval):
         for ax, error in zip(axes, (position_error, orientation_error)):
-            inset = ax.inset_axes([0.25, 0.5, 0.6, 0.4])
+            inset = ax.inset_axes([0.25, 0.45, 0.6, 0.45])
             inset.plot(t[interval], error[interval], lw=0.9, ds='steps-post')
             inset.set_xlim(start, end)
             inset.locator_params(axis='x', nbins=3)
@@ -322,11 +322,11 @@ if start >= 0.0:
             inset.locator_params(axis='y', nbins=3)
             inset.tick_params(axis='both', labelsize=10, pad=1)
             inset.text(
-                0.97, 0.94, 'Transient', transform=inset.transAxes,
+                0.97, 0.94, 'First second', transform=inset.transAxes,
                 ha='right', va='top', fontsize=10,
                 bbox=dict(facecolor='white', edgecolor='none', alpha=0.8, pad=1)
             )
-            inset.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=10, labelpad=-2)
+            # inset.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=10, labelpad=-2)
             inset.grid(True, alpha=0.35)
 
 save_time_plot(fig, 'pose_error')
@@ -485,8 +485,9 @@ ax.semilogy(
     t[1:], rigidity_val[:, 0],
     lw=1.5, ds='steps-post', color='C0'
 )
+ax.set_ylim(1e-4, 1e-2)
 ax.set_ylabel(r'$\lambda_8$', fontsize=14, labelpad=5)
-ax.set_yticks([1e-3, 1e-3, 1e-1, 1])
+ax.set_yticks([1e-4, 1e-3, 1e-2])
 # ax.semilogy(
 #     t[1:], rigidity_val[:, 1],
 #     lw=2.0, ds='steps-post', color='C0', label=r'$\widetilde{\lambda}_8$'
