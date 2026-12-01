@@ -315,7 +315,7 @@ while not found_IAR:
     initial_edge_set = sensing_graph.edge_set()
     initial_angle_set = angle_indices(nodes, initial_edge_set).astype(int)
 
-    if is_angle_rigid(initial_angle_set, initial_position):
+    if is_angle_rigid(initial_angle_set, initial_position, threshold=1e-2):
         found_IAR = True
         print('seed = {}'.format(seed))
     else:
