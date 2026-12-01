@@ -67,7 +67,7 @@ parser.add_argument(
 arg = parser.parse_args()
 if arg.jump < 1 or arg.multijump < 1 or arg.jump % arg.multijump != 0:
     parser.error('--jump must be a positive multiple of --multijump (also positive).')
-views = arg.view or [(10.0, -45.0), (10.0, 45.0)]
+views = arg.view or [(15.0, 60.0), (75.0, 90.0)]
 if not np.isfinite(views).all():
     parser.error('--view angles must be finite numbers.')
 
@@ -143,7 +143,7 @@ for k in range(log_num_steps):
         ax.set_aspect('equal')
         ax.set_xlabel(r'$x \ (\mathrm{m})$', fontsize='medium', labelpad=0.5)
         ax.set_ylabel(r'$y \ (\mathrm{m})$', fontsize='medium', labelpad=0.5)
-        ax.set_zlabel(r'$z \ (\mathrm{m})$', fontsize='medium', labelpad=-9.0)
+        ax.set_zlabel(r'$z \ (\mathrm{m})$', fontsize='medium', labelpad=-5.0)
         # ax.zaxis.labelpad = 0
 
         xy_lim = 100.0
