@@ -53,6 +53,10 @@ log_num_steps = len(t)
 position = read_csv_numpy('simu_data/position.csv').reshape(log_num_steps, -1, 3)
 n = position.shape[1]
 
+adjacency = read_csv_numpy('simu_data/adjacency.csv', stop=log_num_steps).reshape(
+    log_num_steps, n, n
+)[1:].astype(bool)
+
 orientation = read_csv_numpy(
     'simu_data/orientation.csv'
 ).reshape(log_num_steps, n, 3, 3)
@@ -494,5 +498,59 @@ ax.set_yticks([1e-4, 1e-3, 1e-2])
 # )
 
 save_time_plot(fig, 'rigidity_val')
+
+
+# ------------------------------------------------------------------
+# Plot instantaneous attitude excitation
+# ------------------------------------------------------------------
+if log_num_steps > 1:
+    # The initial pose has no corresponding sample in linear_vel.csv.
+    positions = position[1:]
+    # Match the attitude innovation gains in simu.py.
+    k_beta, k_v = 2.0, 2.0
+    identity = np.eye(3)
+    min_eigenvalue = np.empty((len(linear_vel), n))
+
+    # The aligned matrix is Q* K_world Q*^T, with the same eigenvalues.
+    for i in range(n):
+        relative = positions - positions[:, i:i+1]
+        distances = np.linalg.norm(relative, axis=-1)
+        outgoing = adjacency[:, i]
+        outgoing_distances = np.where(outgoing, distances, 0.0)
+        inverse_distances = np.divide(
+            outgoing, distances,
+            out=np.zeros_like(distances), where=distances > 0.0,
+        )
+        bearing_term = outgoing_distances.sum(axis=1)[:, None, None] * identity
+        bearing_term -= np.einsum(
+            'tj,tja,tjb->tab', inverse_distances, relative, relative,
+        )
+
+        velocity = linear_vel[:, i]
+        speed_squared = np.sum(velocity**2, axis=-1)
+        # ||v||^2 P(v) = ||v||^2 I - v v^T, including at rest.
+        velocity_term = speed_squared[:, None, None] * identity
+        velocity_term -= velocity[:, :, None] * velocity[:, None, :]
+        matrix = k_beta * bearing_term + k_v * velocity_term
+        # Clip small negative eigenvalues caused by roundoff.
+        min_eigenvalue[:, i] = np.maximum(np.linalg.eigvalsh(matrix)[:, 0], 0.0)
+
+    fig, ax = plt.subplots(figsize=(4.0, 2.0))
+    fig.tight_layout()
+
+    ax.tick_params(axis='both', which='both', pad=1, labelsize=12)
+    ax.grid(1)
+
+    ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=14, labelpad=0)
+    ax.set_xticks(np.linspace(t[0], plot_end, 5))
+    ax.set_ylabel(r'$\lambda_{\min}(K_i)$', fontsize=14)
+
+    ax.plot(
+        t[1:], min_eigenvalue, lw=1.0, ds='steps-post',
+        label=[f'{i+1}' for i in range(n)],
+    )
+    ax.set_ylim(bottom=0.0)
+    ax.legend(title='Robot', fontsize=8, ncols=1, loc='center right', handlelength=1.0)
+    save_time_plot(fig, 'attitude_excitation')
 
 # plt.show()
