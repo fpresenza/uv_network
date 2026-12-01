@@ -42,10 +42,9 @@ if arg.end_time is not None and (not np.isfinite(arg.end_time) or arg.end_time <
     parser.error('--end-time must be a finite, positive number.')
 
 
-def rms(e):
-    """RMS error over all time steps and robots."""
-    squared_norms = np.sum(e**2, axis=-1)
-    return np.sqrt(squared_norms.mean())
+def rms(errors):
+    """RMS of per-robot error magnitudes over all supplied samples."""
+    return np.sqrt(np.mean(np.square(errors)))
 
 
 # ------------------------------------------------------------------
@@ -106,8 +105,10 @@ E = np.matmul(orientation.swapaxes(2, 3), estimated_orientation)
 cos_phi = (np.trace(E, axis1=2, axis2=3) - 1) / 2
 orientation_error = np.arccos(np.clip(cos_phi, -1.0, 1.0))
 
-print(f'Position error RMS: {rms(position_error)} m')
-print(f'Attitude error RMS: {rms(orientation_error)} rad')
+for i in range(n):
+    idx = i + 1
+    print(f'Position error RMS (robot {idx}): {rms(position_error[:, i])} m')
+    print(f'Attitude error RMS (robot {idx}): {rms(orientation_error[:, i])} rad')
 
 plot_end = t[-1]
 if arg.end_time is not None:
