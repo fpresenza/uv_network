@@ -11,6 +11,7 @@ from scipy.spatial.transform import Rotation
 
 from uvnpy.toolkit.data import read_csv_numpy, read_json_file
 from uvnpy.toolkit.geometry import optimal_rigid_transform
+from uvnpy.distances.core import distance_matrix
 
 plt.rcParams['text.usetex'] = False
 plt.rcParams['pdf.fonttype'] = 42
@@ -55,6 +56,7 @@ log_num_steps = len(t)
 
 position = read_csv_numpy('simu_data/position.csv').reshape(log_num_steps, -1, 3)
 n = position.shape[1]
+print(f'Maximum distance pair: {np.max(distance_matrix(position))}')
 
 adjacency = read_csv_numpy('simu_data/adjacency.csv', stop=log_num_steps).reshape(
     log_num_steps, n, n
