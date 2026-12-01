@@ -55,7 +55,7 @@ def aiming(p, target):
 
 def dsigma_m_r(x):
     return cosine_activation_derivative(
-        np.array([x]), 0.0, 100.0
+        np.array([x]), 0.0, 200.0
     ).item()
 
 
@@ -182,7 +182,7 @@ def simu_step():
 
         # --- target tracking control --- #
         k_m_r = 3.0
-        k_m_f = 0.5
+        k_m_f = 2.5
         if i in nodes:
             rit = targets[target_allocation[i]](t) - p[i]
             dit = np.sqrt(np.square(rit).sum())
@@ -291,16 +291,16 @@ seed = arg.seed
 while not found_IAR:
     np.random.seed(seed)
     t = 0.0
-    n = 5
+    n = 8
     nodes = list(range(n))
     initial_position = np.random.uniform(
-        [60.0, 0.0, 0.0],
-        [100.0, 40.0, 40.0],
+        [20.0, 20.0, 20.0],
+        [80.0, 80.0, 80.0],
         size=(n, 3)
     )
     initial_orientation = aiming(initial_position, initial_position.mean(axis=0))
 
-    sensing_range = 40.0
+    sensing_range = 50.0
     range_lims = (0.8 * sensing_range, sensing_range)
     fov = 120.0
     cos_hfov = np.cos(np.deg2rad(fov / 2))
@@ -337,7 +337,7 @@ R_int = [
     for i in nodes
 ]
 
-arm = AngleRigidityMaintenance(n, range_lims, hfov_lims)
+arm = AngleRigidityMaintenance(n, range_lims, hfov_lims, epsilon_lambda=1e-2)
 ub = np.zeros((n, 3), dtype=np.float64)
 wb = np.zeros((n, 3), dtype=np.float64)
 rigidity_val = np.empty(2, dtype=np.float64)
@@ -366,23 +366,13 @@ bearing_rate_error_rms = [0.0, 0]
 # --- define targets --- #
 targets = MovingTargets({
     0: lambda t: np.array([
-        min(t, 100.0, 200.0 - t),
-        min(t, 100.0, 200.0 - t),
-        0.0
-    ]),
-    1: lambda t: np.array([
-        min(t, 100.0, 200.0 - t),
-        min(t, 100.0),
-        min(t, 100.0)
-    ]),
-    2: lambda t: np.array([
-        0.0,
-        min(t, 100.0),
-        0.0
+        50.0 + 60 * np.cos(0.2 * np.pi * t),
+        50.0 + 60 * np.sin(0.2 * np.pi * t) * np.cos(0.02 * np.pi * t),
+        50.0 + 60 * np.sin(0.2 * np.pi * t) * np.sin(0.02 * np.pi * t)
     ])
 })
 
-target_allocation = [0, 1, 2, 1, 2]
+target_allocation = [0] * n
 
 write_json_file(
     'simu_data/targets.jsonlog',
