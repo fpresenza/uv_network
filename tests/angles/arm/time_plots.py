@@ -33,6 +33,10 @@ parser.add_argument(
     '-t', '--end-time', type=float, metavar='SECONDS',
     help='Plot from zero to this time, in seconds.',
 )
+parser.add_argument(
+    '--pe-window', type=float, default=5.0, metavar='SECONDS',
+    help='Length of the attitude excitation integration window (default: 5 s).',
+)
 arg = parser.parse_args()
 if arg.end_time is not None and (not np.isfinite(arg.end_time) or arg.end_time <= 0):
     parser.error('--end-time must be a finite, positive number.')
@@ -121,6 +125,7 @@ if arg.end_time is not None:
     target_position = target_position[pose_samples]
     control_u = control_u[control_samples]
     linear_vel = linear_vel[control_samples]
+    adjacency = adjacency[control_samples]
     control_w = control_w[control_samples]
     rigidity_val = rigidity_val[control_samples]
 
@@ -479,7 +484,6 @@ save_time_plot(fig, 'tracking_aiming')
 # ------------------------------------------------------------------
 fig, ax = plt.subplots(figsize=(4.0, 2.0))
 fig.tight_layout()
-
 ax.tick_params(axis='both', which='both', pad=1, labelsize=12)
 ax.grid(1)
 
@@ -501,7 +505,7 @@ save_time_plot(fig, 'rigidity_val')
 
 
 # ------------------------------------------------------------------
-# Plot instantaneous attitude excitation
+# Plot instantaneous and windowed attitude excitation
 # ------------------------------------------------------------------
 if log_num_steps > 1:
     # The initial pose has no corresponding sample in linear_vel.csv.
@@ -509,7 +513,19 @@ if log_num_steps > 1:
     # Match the attitude innovation gains in simu.py.
     k_beta, k_v = 2.0, 2.0
     identity = np.eye(3)
-    min_eigenvalue = np.empty((len(linear_vel), n))
+    pe_time = t[1:]
+    min_eigenvalue = np.empty((len(pe_time), n))
+
+    # Each plotted time is the start of a complete window [t, t + T].
+    window_ends = pe_time + arg.pe_window
+    num_windows = np.searchsorted(window_ends, pe_time[-1], side='right')
+    window_ends = window_ends[:num_windows]
+    end_indices = np.searchsorted(pe_time, window_ends, side='right') - 1
+    final_dt = window_ends - pe_time[end_indices]
+    dt = np.diff(pe_time)
+    window_eigenvalue = np.empty((num_windows, n))
+    # optimal_rotation maps the estimation frame into the world frame.
+    world_to_aligned = optimal_rotation[1:].swapaxes(1, 2)
 
     # The aligned matrix is Q* K_world Q*^T, with the same eigenvalues.
     for i in range(n):
@@ -535,9 +551,19 @@ if log_num_steps > 1:
         # Clip small negative eigenvalues caused by roundoff.
         min_eigenvalue[:, i] = np.maximum(np.linalg.eigvalsh(matrix)[:, 0], 0.0)
 
+        if num_windows:
+            aligned = world_to_aligned @ matrix @ optimal_rotation[1:]
+            # Hold each sample until the next timestamp to account for switches.
+            cumulative = np.zeros_like(aligned)
+            np.cumsum(aligned[:-1] * dt[:, None, None], axis=0, out=cumulative[1:])
+            integral = cumulative[end_indices] - cumulative[:num_windows]
+            integral += final_dt[:, None, None] * aligned[end_indices]
+            window_eigenvalue[:, i] = np.maximum(
+                np.linalg.eigvalsh(integral)[:, 0], 0.0
+            )
+
     fig, ax = plt.subplots(figsize=(4.0, 2.0))
     fig.tight_layout()
-
     ax.tick_params(axis='both', which='both', pad=1, labelsize=12)
     ax.grid(1)
 
@@ -546,11 +572,35 @@ if log_num_steps > 1:
     ax.set_ylabel(r'$\lambda_{\min}(K_i)$', fontsize=14)
 
     ax.plot(
-        t[1:], min_eigenvalue, lw=1.0, ds='steps-post',
+        t[1:], min_eigenvalue, lw=1.5, ds='steps-post',
         label=[f'{i+1}' for i in range(n)],
     )
     ax.set_ylim(bottom=0.0)
-    ax.legend(title='Robot', fontsize=8, ncols=1, loc='center right', handlelength=1.0)
+    # ax.legend(
+    #     title='Robot', fontsize=8, ncols=1, loc='center right', handlelength=1.0
+    # )
     save_time_plot(fig, 'attitude_excitation')
+
+    if num_windows:
+        fig, ax = plt.subplots(figsize=(4, 2.0))
+        fig.tight_layout()
+        ax.tick_params(axis='both', which='both', pad=1, labelsize=12)
+        ax.grid(1)
+
+        ax.semilogy(
+            pe_time[:num_windows], window_eigenvalue, lw=1.5,
+            label=[f'{i+1}' for i in range(n)],
+        )
+        ax.set_xlabel(r'$t\ (\mathrm{s})$', fontsize=14, labelpad=0)
+        ax.set_ylabel(r'$\lambda_{\min}$', fontsize=14)
+        ax.set_xticks(np.linspace(t[0], plot_end, 5))
+        ax.set_yticks([1e-4, 1e0, 1e4])
+        # ax.legend(
+        #     title='Robot', fontsize=8, loc='center left', bbox_to_anchor=(1.01, 0.5)
+        # )
+        save_time_plot(fig, 'attitude_excitation_integral')
+    else:
+        print(f'Skipping the integrated attitude excitation plot: '
+              f'no complete {arg.pe_window:g} s window.')
 
 # plt.show()
