@@ -161,8 +161,10 @@ def simu_step():
 
     da, db = observer.distance_pair
     distance = np.sqrt(np.square(p[da] - p[db]).sum())
+    range_noise = np.random.normal(scale=range_error_std)
+    range_meas = distance + range_noise
     observer.update(
-        t, ub, wb, bearings_meas, bearing_rates_meas, distance, out_neighbors
+        t, ub, wb, bearings_meas, bearing_rates_meas, range_meas, out_neighbors
     )
 
     # --- control ---#
@@ -359,6 +361,7 @@ observer = AngleBasedPoseObserverCascade(
 )
 bearing_error_std = 0.1
 bearing_rate_error_std = 0.03
+range_error_std = 1.0
 bearing_error_rms = [0.0, 0]
 bearing_rate_rms = [0.0, 0]
 bearing_rate_error_rms = [0.0, 0]
