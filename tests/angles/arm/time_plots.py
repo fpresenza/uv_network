@@ -496,7 +496,7 @@ ax.semilogy(
     t[1:], rigidity_val[:, 0],
     lw=1.5, ds='steps-post', color='C0'
 )
-ax.set_ylabel(r'$\lambda_8$', fontsize=14, labelpad=5)
+ax.set_ylabel(r'$\lambda_8\ (\mathrm{m}^{-2})$', fontsize=14, labelpad=5)
 save_time_plot(fig, 'rigidity_val')
 
 
